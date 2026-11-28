@@ -1,0 +1,46 @@
+{% extends "layout.html" %}
+{% block content %}
+    <div class="content-section py-3 px-4 mb-4">
+        <h3 class="mb-3">My profile</h3>
+        {% if message %}
+            <div class="alert alert-success">{{ message }}</div>
+        {% endif %}
+        <p class="mb-2">
+            <strong>{{ profile_user.full_name }}</strong> ({{ profile_user.email }})
+        </p>
+
+        <hr>
+        <h5>Update profile</h5>
+        <form method="post" action="{{ url_for('profile') }}" style="max-width: 480px;">
+            <div class="mb-3">
+                <label for="full_name" class="form-label">Full name</label>
+                <input type="text" class="form-control" id="full_name" name="full_name" value="{{ profile_user.full_name }}">
+            </div>
+            <div class="mb-3">
+                <label for="password" class="form-label">New password</label>
+                <input type="password" class="form-control" id="password" name="password" minlength="8" placeholder="Leave blank to keep current password">
+            </div>
+            <button type="submit" class="btn btn-primary">Save changes</button>
+        </form>
+    </div>
+
+    <div class="content-section py-3 px-4">
+        <h4 class="mb-3">My posts</h4>
+        {% for post in my_posts %}
+            <div class="d-flex justify-content-between align-items-start border-bottom py-2">
+                <div>
+                    <a class="article-title fw-semibold"
+                       href="{{ url_for('post', slug=post.slug) }}">{{ post.title }}</a>
+                    <small class="text-body-secondary d-block">{{ post.created_at }}
+                        {% if not post.is_published %}
+                            <span class="badge text-bg-warning ms-1">Draft</span>
+                        {% endif %}
+                    </small>
+                </div>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('edit_post', slug=post.slug) }}">Edit</a>
+            </div>
+        {% else %}
+            <p class="text-body-secondary">You haven't written any posts yet.</p>
+        {% endfor %}
+    </div>
+{% endblock content %}

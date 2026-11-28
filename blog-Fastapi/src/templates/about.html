@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% block content %}
+    <div class="content-section py-4 px-4">
+        <h3 class="mb-3">About this blog</h3>
+        <p>
+            This is a complete blog built with <strong>FastAPI</strong>, demonstrating a
+            real-world project structure with:
+        </p>
+        <ul>
+            <li>A <strong>REST API</strong> (<code>/api</code>) with JWT authentication,
+                documented automatically at <a href="/docs"><code>/docs</code></a>.</li>
+            <li>A server-rendered <strong>frontend</strong> with Jinja2 templates:
+                home, post detail, comments, login, register and user profiles.</li>
+            <li><strong>SQLAlchemy</strong> models (User, Post, Comment) with relationships
+                and a SQLite database by default.</li>
+            <li>Layered architecture (models, schemas, crud, services) following best
+                practices for maintainability and testability.</li>
+            <li>Pagination with a "Load more" button backed by the JSON API.</li>
+        </ul>
+        <p class="text-body-secondary mb-0">You can see every byte of code in this project's repository.</p>
+    </div>
+{% endblock content %}

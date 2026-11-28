@@ -1,0 +1,17 @@
+# Entornos virtuales y cachés de Python
+.venv/
+__pycache__/
+*.pyc
+
+# Base de datos local de desarrollo
+blog.db
+
+# Variables de entorno reales (con secretos)
+.env
+
+# Archivos de configuración del editor / SO
+.vscode/
+.idea/
+.DS_Store
+
+# Archivos de uv (lockfile SÍ se debe subir normalmente, no lo ignoramos)

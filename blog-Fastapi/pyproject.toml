@@ -1,0 +1,51 @@
+[project]
+name = "blog-fastapi"
+version = "0.1.0"
+description = "Blog completo (API REST + frontend server-rendered) hecho con FastAPI, SQLAlchemy y JWT"
+readme = "README.md"
+authors = [
+    { name = "Leonardo", email = "ivanpacheco.solorzano@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "bcrypt==4.0.1",
+    "fastapi[standard]>=0.141.1",
+    "passlib[bcrypt]>=1.7.4",
+    "pydantic-settings>=2.15.0",
+    "python-jose[cryptography]>=3.3.0",
+    "sqlalchemy>=2.0.53",
+]
+
+[project.scripts]
+# Comando "blog-fastapi" para levantar el servidor (mira la función run() en main.py).
+blog-fastapi = "blog_fastapi.main:run"
+
+[build-system]
+requires = ["uv_build>=0.12.11,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.7.0",
+]
+
+[tool.ruff]
+# Línea máxima recomendada para código legible en terminal.
+line-length = 100
+
+# Excluimos el proyecto de referencia guardado bajo src/static/ (material de
+# ejemplo servido como asset) y los archivos del entorno virtual.
+exclude = ["src/static", ".venv"]
+
+[tool.ruff.lint]
+# Reglas de estilo básico + reglas de errores comunes (bugbear).
+select = ["E", "F", "UP", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# En FastAPI, Depends()/Query()/Form() en defaults ES el patrón correcto
+# (la "inyección de dependencias"), así que se marcan como llamadas seguras.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Form"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

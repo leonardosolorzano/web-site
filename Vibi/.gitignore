@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+
+# Local database and uploads (runtime data, not source)
+*.db
+*.db-journal
+uploads/
+
+# Editor / OS
+.DS_Store
+*.swp
+
+# Node (frontend) — see vibi-web/.gitignore for full list
+node_modules/

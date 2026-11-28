@@ -1,0 +1,905 @@
+================================================================================
+ DOCUMENTACIÓN COMPLETA DEL PROYECTO: blog-Fastapi
+================================================================================
+ Versión del documento: 1.0
+ Fecha: 02/11/2026
+ Autor del proyecto: Leonardo (ivanpacheco.solorzano@gmail.com)
+ Repositorio: https://github.com/LEONARDO-DEV/blog-Fastapi.git
+ Licencia: MIT
+--------------------------------------------------------------------------------
+
+Este archivo documenta TODO el proyecto: librerías, arquitectura, métodos,
+endpoints, modelos, validaciones y buenas prácticas. Pensado para subir a
+GitHub y conocer el proyecto a fondo.
+
+
+================================================================================
+ 1. RESUMEN GENERAL
+================================================================================
+
+"FastAPI Blog" es un blog completo (API REST + frontend server-rendered) hecho
+con FastAPI, SQLAlchemy 2.0 y JWT. Incluye:
+
+  - Autenticación con JWT (OAuth2 password flow).
+  - CRUD completo de posts y comentarios con permisos por rol (autor / admin).
+  - Frontend HTML server-rendered con Jinja2 + Bootstrap 5.3 (tema claro/oscuro).
+  - API REST documentada automáticamente en /docs (OpenAPI/Swagger).
+  - Paginación con "Load more" en la web (consume la propia API).
+
+El proyecto está estructurado por capas (models / schemas / crud / api / web /
+services) con una única responsabilidad cada una, lo que facilita testear y
+evolucionar el código. Está pensado como un proyecto didáctico paso a paso:
+cada archivo está explicado con comentarios en español.
+
+
+================================================================================
+ 2. STACK TECNOLÓGICO Y LIBRERÍAS
+================================================================================
+
+Dependencias de producción (definidas en pyproject.toml):
+
+  | Librería                     | Versión     | Para qué se usa                          |
+  |------------------------------|-------------|------------------------------------------|
+  | fastapi[standard]            | >=0.141.1   | Framework web asíncrono (rutas,          |
+  |                              |             | validación, OpenAPI). El extra [standard] |
+  |                              |             | incluye uvicorn, jinja2, etc.            |
+  | sqlalchemy                   | >=2.0.53    | ORM y capa de acceso a la base de datos. |
+  | pydantic-settings            | >=2.15.0     | Configuración por variables de entorno   |
+  |                              |             | (Settings lee el .env automáticamente).   |
+  | python-jose[cryptography]    | >=3.3.0     | Crear y validar tokens JWT (HS256).       |
+  | passlib[bcrypt]              | >=1.7.4     | Hashear y verificar contraseñas con      |
+  |                              |             | bcrypt de forma segura.                   |
+  | bcrypt                       | 4.0.1       | Backend de hashing que usa passlib.      |
+
+Dependencias de desarrollo (grupo "dev"):
+
+  | Librería   | Versión    | Para qué se usa                                |
+  |------------|------------|------------------------------------------------|
+  | pytest     | >=8.3.0    | Framework de tests. Usa TestClient de FastAPI.  |
+  | ruff       | >=0.7.0    | Linter/formatter (reglas E, F, UP, B).          |
+
+Herramienta de gestión de dependencias: uv (https://docs.astral.sh/uv/).
+Build backend: uv_build (>=0.12.11, <0.13.0).
+
+Base de datos: SQLite por defecto (sqlite:///./blog.db). Cambiable a
+PostgreSQL modificando DATABASE_URL en el .env.
+
+Frontend:
+  - Jinja2 (incluido con fastapi[standard]) para templates HTML.
+  - Bootstrap 5.3.8 (CDN) para estilos y componentes.
+  - Google Fonts: Montserrat + Nunito.
+  - JavaScript vanilla (sin frameworks): main.js y home.js.
+
+
+================================================================================
+ 3. ESTRUCTURA DE ARCHIVOS
+================================================================================
+
+blog-Fastapi/
+├── src/
+│   ├── blog_fastapi/                 # Código de la aplicación (paquete)
+│   │   ├── __init__.py               # (vacío)
+│   │   ├── main.py                   # App FastAPI: lifespan, CORS, routers,
+│   │   │                             #   static, handlers de errores, run()
+│   │   ├── config.py                 # Settings (pydantic-settings) + get_settings
+│   │   ├── database.py               # Engine, SessionLocal, Base, get_db
+│   │   ├── templates.py              # Instancia compartida de Jinja2Templates
+│   │   ├── core/
+│   │   │   └── security.py           # Hash bcrypt + crear/validar JWT
+│   │   ├── models/                   # Modelos SQLAlchemy (tablas)
+│   │   │   ├── __init__.py           # Registra User, Post, Comment
+│   │   │   ├── user.py               # Tabla "users"
+│   │   │   ├── post.py                # Tabla "posts"
+│   │   │   └── comment.py            # Tabla "comments"
+│   │   ├── schemas/                  # Schemas Pydantic (validación I/O)
+│   │   │   ├── __init__.py           # Re-exporta todos los schemas
+│   │   │   ├── user.py               # UserBase/Create/Update/Out
+│   │   │   ├── post.py               # PostBase/Create/Update/Out/ListOut/Page
+│   │   │   ├── comment.py            # CommentBase/Create/Out
+│   │   │   └── token.py             # Token, TokenPayload
+│   │   ├── crud/                     # Funciones de acceso a datos
+│   │   │   ├── __init__.py           # Re-exporta todas las funciones CRUD
+│   │   │   ├── user.py               # get/create/update/authenticate user
+│   │   │   ├── post.py               # get/create/update/delete + slugify
+│   │   │   └── comment.py           # get/create/delete comment
+│   │   ├── services/                 # Lógica de aplicación compartida
+│   │   │   ├── __init__.py           # Re-exporta funciones de web
+│   │   │   ├── permissions.py        # can_manage_post / can_manage_comment
+│   │   │   └── web.py               # Conversión a dict, paginación, fechas
+│   │   ├── api/                      # Capa API REST (JSON)
+│   │   │   ├── __init__.py           # Exporta dependencias
+│   │   │   ├── deps.py               # get_current_user, get_current_active_user
+│   │   │   └── routes/
+│   │   │       ├── __init__.py       # api_router agrupa todos los sub-routers
+│   │   │       ├── auth.py           # /api/auth/register, /login
+│   │   │       ├── users.py          # /api/users/me (GET/PUT)
+│   │   │       ├── posts.py          # /api/posts (CRUD completo)
+│   │   │       └── comments.py       # /api/posts/{slug}/comments (CRUD)
+│   │   └── web/                      # Capa WEB (HTML server-rendered)
+│   │       ├── __init__.py           # Exporta dependencias web
+│   │       ├── deps.py               # get_optional/require_current_user,
+│   │       │                          #   LoginRequiredError, ACCESS_TOKEN_COOKIE
+│   │       └── routes.py             # Páginas: home, post, login, register,
+│   │                                 #   profile, about, CRUD posts/comentarios
+│   ├── templates/                    # Templates Jinja2 (10 archivos .html)
+│   └── static/                       # Assets estáticos
+│       ├── css/main.css
+│       ├── js/main.js                # Año footer + toggle de tema
+│       ├── js/home.js                # "Load more" (consume /api/posts)
+│       ├── favicon.svg
+│       └── images/                   # default.jpg, blog_backend/
+├── scripts/
+│   └── seed.py                       # Datos de ejemplo (admin + demo)
+├── tests/
+│   ├── conftest.py                   # Fixture client + DB de prueba
+│   ├── test_api.py                   # Tests de la API REST
+│   └── test_web.py                   # Tests de las páginas web
+├── pyproject.toml                    # Configuración del proyecto + ruff/pytest
+├── README.md
+├── LICENSE (MIT)
+├── .env.example                       # Plantilla de variables de entorno
+└── blog.db                            # SQLite (generado, no se sube a git)
+
+
+================================================================================
+ 4. CONFIGURACIÓN Y VARIABLES DE ENTORNO
+================================================================================
+
+Archivo: src/blog_fastapi/config.py
+Librería: pydantic-settings (BaseSettings, SettingsConfigDict)
+
+Clase Settings (hereda de BaseSettings). Cada atributo es una variable de
+configuración que se lee (en orden) de: variables de entorno del sistema >
+archivo .env > valor por defecto.
+
+Variables:
+  - PROJECT_NAME: str = "FastAPI Blog"          -> título en /docs y HTML
+  - VERSION: str = "0.1.0"                       -> versión de la app
+  - DATABASE_URL: str = "sqlite:///./blog.db"    -> cadena de conexión
+  - SECRET_KEY: str = "change-me-in-production"  -> clave JWT (¡cambiar!)
+  - ALGORITHM: str = "HS256"                      -> algoritmo de firma JWT
+  - ACCESS_TOKEN_EXPIRE_MINUTES: int = 60         -> validez del token
+  - HOST: str = "127.0.0.1"                       -> host del servidor dev
+  - PORT: int = 8000                              -> puerto del servidor dev
+  - RELOAD: bool = True                           -> recarga automática (dev)
+  - BACKEND_CORS_ORIGINS: str                     -> orígenes CORS separados por coma
+
+model_config:
+  - env_file=".env"
+  - case_sensitive=True  (SECRET_KEY != secret_key)
+
+Propiedad cors_origins_list: convierte el string separado por comas en una
+lista de orígenes para pasarlo a CORSMiddleware.
+
+Funciones:
+  - get_settings() -> Settings   (decorada con @lru_cache = patrón singleton)
+  - settings = get_settings()    (instancia lista para importar en toda la app)
+
+El @lru_cache evita crear una Settings nueva en cada import/request y permite
+sobrescribir settings en tests (seteando env vars antes de importar la app).
+
+
+================================================================================
+ 5. CAPA DE BASE DE DATOS (database.py)
+================================================================================
+
+Conceptos clave:
+  - Engine: sabe CÓMO conectarse a la BD. Se crea una sola vez.
+  - SessionLocal: fábrica de sesiones. Cada request pide la suya y la cierra.
+  - Base: clase de la que heredan todos los modelos.
+
+Objetos y funciones:
+  - connect_args = {"check_same_thread": False}   (solo para SQLite)
+  - engine = create_engine(settings.DATABASE_URL, connect_args=..., echo=False)
+  - SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+  - class Base(DeclarativeBase)                   -> clase base de los modelos
+  - get_db() -> Generator[Session]                -> dependencia de FastAPI:
+        db = SessionLocal()
+        try: yield db
+        finally: db.close()
+
+Librería: SQLAlchemy 2.0 (estilo Mapped[]/mapped_column, DeclarativeBase).
+
+
+================================================================================
+ 6. SEGURIDAD (core/security.py)
+================================================================================
+
+Librerías:
+  - passlib.context.CryptContext (schemes=["bcrypt"], deprecated="auto")
+  - jose (jwt, JWTError)
+
+Funciones:
+
+  hash_password(password: str) -> str
+      Hashea una contraseña en texto plano con bcrypt.
+
+  verify_password(plain_password: str, hashed_password: str) -> bool
+      Compara texto plano contra el hash guardado.
+
+  create_access_token(subject: str, expires_delta: timedelta | None = None) -> str
+      Crea un JWT. "subject" (email) va en el campo estándar "sub".
+      "exp" se calcula con datetime.now(UTC) + expires_delta (o el default de
+      settings.ACCESS_TOKEN_EXPIRE_MINUTES).
+      jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+  decode_access_token(token: str) -> str | None
+      Valida un JWT y devuelve "sub" (email). Devuelve None si es inválido,
+      alterado o expiró (captura JWTError).
+      La usan tanto la API (header Authorization) como la web (cookie).
+
+
+================================================================================
+ 7. MODELOS SQLAlchemy (models/)
+================================================================================
+
+Patrón común: from __future__ import annotations (para forward references).
+Tipado con Mapped[...] / mapped_column(...). Relaciones con relationship().
+
+models/__init__.py importa User, Post, Comment para que SQLAlchemy registre
+todas las tablas antes de create_all().
+
+----------------------------------------
+ 7.1. User (models/user.py)  -> tabla "users"
+----------------------------------------
+Columnas:
+  - id: Integer, primary_key, index
+  - full_name: String(150), nullable=False
+  - email: String(255), unique=True, index, nullable=False   (usado como username)
+  - hashed_password: String(255), nullable=False              (NUNCA texto plano)
+  - is_active: Boolean, default=True
+  - is_superuser: Boolean, default=False                      (permisos de admin)
+  - created_at: DateTime(timezone=True), default=now(UTC)
+
+Relaciones (con cascade="all, delete-orphan"):
+  - posts: list[Post]      back_populates="author"
+  - comments: list[Comment] back_populates="author"
+
+----------------------------------------
+ 7.2. Post (models/post.py)  -> tabla "posts"
+----------------------------------------
+Columnas:
+  - id: Integer, primary_key, index
+  - title: String(255), nullable=False, index
+  - slug: String(255), unique=True, index, nullable=False   (URL amigable)
+  - summary: String(500), nullable=True                      (resumen corto)
+  - content: Text, nullable=False                            (contenido largo)
+  - is_published: Boolean, default=False                     (True=público, False=borrador)
+  - created_at: DateTime(timezone=True), default=now(UTC)
+  - updated_at: DateTime(timezone=True), default=now, onupdate=now (se actualiza al editar)
+  - author_id: ForeignKey("users.id"), nullable=False, index
+
+Relaciones:
+  - author: User            back_populates="posts"
+  - comments: list[Comment] back_populates="post", cascade="all, delete-orphan"
+
+----------------------------------------
+ 7.3. Comment (models/comment.py)  -> tabla "comments"
+----------------------------------------
+Columnas:
+  - id: Integer, primary_key, index
+  - content: Text, nullable=False
+  - created_at: DateTime(timezone=True), default=now(UTC)
+  - post_id: ForeignKey("posts.id"), nullable=False, index
+  - author_id: ForeignKey("users.id"), nullable=False, index
+
+Relaciones:
+  - post: Post    back_populates="comments"
+  - author: User  back_populates="comments"
+
+
+================================================================================
+ 8. SCHEMAS DE PYDANTIC (schemas/)
+================================================================================
+
+Por qué varios schemas para "lo mismo": separar lo que el cliente ENVÍA de lo
+que la API DEVUELVE, para nunca exponer datos sensibles (contraseñas).
+
+model_config = ConfigDict(from_attributes=True) en los schemas de salida
+("Out") permite construirlos a partir de objetos SQLAlchemy (no dicts).
+
+----------------------------------------
+ 8.1. Schemas de Usuario (user.py)
+----------------------------------------
+  - UserBase: email (EmailStr), full_name (Field min_length=1, max_length=150)
+  - UserCreate(UserBase): + password (Field min_length=8, max_length=128)
+  - UserUpdate: full_name (opcional), password (opcional) -> para PUT parcial
+  - UserOut(UserBase): + id, is_active, is_superuser, created_at
+                       NUNCA incluye password ni hashed_password.
+
+----------------------------------------
+ 8.2. Schemas de Post (post.py)
+----------------------------------------
+  - PostBase: title (1..255), summary (max 500, opcional), content (min 1)
+  - PostCreate(PostBase): + is_published (default False)
+  - PostUpdate: todo opcional (title, summary, content, is_published) -> PATCH/PUT parcial
+  - PostOut(PostBase): + id, slug, is_published, created_at, updated_at, author (UserOut)
+  - PostListOut: versión liviana SIN content (para listados rápidos):
+                 id, title, slug, summary, is_published, created_at, author
+  - PostPage: envoltorio paginado -> { posts, total, skip, limit, has_more }
+
+----------------------------------------
+ 8.3. Schemas de Comment (comment.py)
+----------------------------------------
+  - CommentBase: content (Field min_length=1, max_length=2000)
+  - CommentCreate(CommentBase): (sin campos extra)
+  - CommentOut(CommentBase): + id, post_id, created_at, author (UserOut)
+
+----------------------------------------
+ 8.4. Schemas de Token (token.py)
+----------------------------------------
+  - Token: access_token (str), token_type (str = "bearer")
+  - TokenPayload: sub (str | None)  -> contenido esperado dentro del JWT
+
+
+================================================================================
+ 9. CAPA CRUD (crud/)
+================================================================================
+
+Todas las funciones reciben "db: Session" como primer parámetro (inyección de
+dependencias) para ser fáciles de testear.
+
+----------------------------------------
+ 9.1. CRUD de User (crud/user.py)
+----------------------------------------
+  - get_user_by_id(db, user_id) -> User | None
+  - get_user_by_email(db, email) -> User | None      (login y registro)
+  - create_user(db, user_in: UserCreate) -> User
+        Hashea la contraseña con hash_password() ANTES de guardarla.
+        db.add + db.commit + db.refresh.
+  - update_user(db, db_user, user_in: UserUpdate) -> User
+        model_dump(exclude_unset=True) -> solo campos enviados.
+        Si llega password, la hashea y la guarda como hashed_password.
+        setattr dinámico por cada campo.
+  - authenticate_user(db, email, password) -> User | None
+        Verifica email + contraseña. Devuelve None si algo falla
+        (no revela qué falló).
+
+----------------------------------------
+ 9.2. CRUD de Post (crud/post.py)
+----------------------------------------
+  Helpers internos:
+    - _slugify(title) -> str
+          Convierte título en slug apto para URL (ej: "¡Hola!" -> "hola").
+          Usa unicodedata.normalize("NFKD") para quitar tildes, lowercase,
+          re.sub para reemplazar no-alfanuméricos por "-", limpiar repetidos.
+    - _generate_unique_slug(db, title, exclude_post_id=None) -> str
+          Si el slug base existe, agrega sufijo -2, -3, ... hasta encontrar uno
+          libre. Al editar, excluye el propio post de la comprobación.
+
+  Funciones públicas:
+    - get_post_by_id(db, post_id) -> Post | None
+    - get_post_by_slug(db, slug) -> Post | None
+    - get_posts(db, skip, limit, only_published=True, author_id=None) -> list[Post]
+          Paginación con offset/limit. Filtros por publicado y por autor.
+          Orden: created_at desc (más nuevos primero).
+    - count_posts(db, only_published=True, author_id=None) -> int
+          Usa func.count(Post.id). Para saber si hay más páginas.
+    - create_post(db, post_in, author) -> Post
+          Genera slug único. author_id viene del usuario autenticado.
+    - update_post(db, db_post, post_in) -> Post
+          Si cambió el título, regenera el slug (excluyendo el propio post).
+    - delete_post(db, db_post) -> None
+          db.delete + db.commit.
+
+----------------------------------------
+ 9.3. CRUD de Comment (crud/comment.py)
+----------------------------------------
+  - get_comment_by_id(db, comment_id) -> Comment | None
+  - get_comments_by_post(db, post_id) -> list[Comment]
+        Orden: created_at asc (más viejo a más nuevo).
+  - create_comment(db, comment_in, post, author) -> Comment
+  - delete_comment(db, db_comment) -> None
+
+
+================================================================================
+ 10. SERVICIOS (services/)
+================================================================================
+
+Capa de lógica de aplicación compartida entre la API y la web.
+
+----------------------------------------
+ 10.1. permissions.py
+----------------------------------------
+Reglas de permisos reutilizadas por la API y la web (DRY):
+  - can_manage_post(current_user, post) -> bool
+        True si current_user.id == post.author_id  O  current_user.is_superuser
+  - can_manage_comment(current_user, comment) -> bool
+        True si current_user.id == comment.author_id  O  current_user.is_superuser
+
+----------------------------------------
+ 10.2. web.py (lógica de presentación para HTML)
+----------------------------------------
+  - format_datetime(dt=None) -> str
+        "January 3, 2026" usando lista _MONTHS (igual que home.js).
+  - post_to_dict(post, current_user=None) -> dict
+        Convierte un Post a dict apto para templates. Agrega:
+        "can_manage" (bool) según can_manage_post. No expone datos internos.
+  - comment_to_dict(comment, current_user=None) -> dict
+        Igual pero con "can_delete".
+  - get_home_page(db, skip, limit, current_user) -> dict
+        Primera página de posts + metadatos de paginación (has_more).
+  - get_user_posts_page(db, author_id, skip, limit) -> dict
+        Posts publicados de un autor (perfil público).
+
+
+================================================================================
+ 11. DEPENDENCIAS (Depends)
+================================================================================
+
+FastAPI usa "Depends" para inyectar lógica común antes de las rutas.
+
+----------------------------------------
+ 11.1. Dependencias de la API (api/deps.py)
+----------------------------------------
+  - oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+        Le dice a FastAPI que el token llega como "Authorization: Bearer <token>".
+  - get_current_user(db=Depends(get_db), token=Depends(oauth2_scheme)) -> User
+        1) decode_access_token(token) -> email
+        2) get_user_by_email(db, email)
+        3) Si algo falla: HTTP 401 con header WWW-Authenticate: Bearer
+  - get_current_active_user(current_user=Depends(get_current_user)) -> User
+        Verifica que is_active sea True. Si no: HTTP 400 "Inactive user".
+
+----------------------------------------
+ 11.2. Dependencias de la WEB (web/deps.py)
+----------------------------------------
+La web autentica con una cookie HttpOnly (no con el header Authorization).
+
+  - ACCESS_TOKEN_COOKIE = "access_token"   (nombre de la cookie)
+  - class LoginRequiredError(Exception)
+        Excepción personalizada con redirect_to="/login".
+        main.py la convierte en redirección 303.
+  - get_optional_current_user(request, db) -> User | None
+        Lee la cookie, valida el JWT, busca el usuario. Devuelve None si no
+        hay sesión (para que las páginas públicas muestren login/logout).
+  - require_current_user(request, current_user=Depends(get_optional...)) -> User
+        Exige sesión. Si no la hay, lanza LoginRequiredError con
+        redirect_to=f"/login?next={request.url.path}".
+
+
+================================================================================
+ 12. API REST (/api/*)
+================================================================================
+
+Routers agrupados en api/routes/__init__.py (api_router) y montados en
+main.py con prefijo "/api". Documentación automática en /docs.
+
+Códigos de estado usados:
+  200 OK | 201 Created | 204 No Content | 400 Bad Request | 401 Unauthorized
+  403 Forbidden | 404 Not Found
+
+----------------------------------------
+ 12.1. Auth (/api/auth)
+----------------------------------------
+POST /api/auth/register
+  - Body: UserCreate (email, full_name, password) validado por Pydantic.
+  - Verifica que no exista el email (si existe: 400).
+  - Crea el usuario hasheando la contraseña.
+  - response_model=UserOut (201 Created). Nunca devuelve password ni hash.
+
+POST /api/auth/login
+  - Form-data (OAuth2PasswordRequestForm): username=<email>, password=<password>.
+  - authenticate_user() -> si falla: 401 (no revela qué falló).
+  - Si no está activo: 400.
+  - Crea el JWT con create_access_token(subject=user.email).
+  - response_model=Token (access_token + token_type="bearer").
+
+----------------------------------------
+ 12.2. Users (/api/users)
+----------------------------------------
+GET  /api/users/me
+  - Requiere auth (Depends(get_current_active_user)).
+  - response_model=UserOut.
+
+PUT  /api/users/me
+  - Body: UserUpdate (full_name y/o password, todo opcional).
+  - Requiere auth. Actualiza el perfil del usuario autenticado.
+  - response_model=UserOut.
+
+----------------------------------------
+ 12.3. Posts (/api/posts)
+----------------------------------------
+GET  /api/posts?skip=0&limit=5
+  - Público. Lista posts PUBLICADOS paginados (Query: skip>=0, limit 1..50).
+  - response_model=PostPage: { posts, total, skip, limit, has_more }.
+  - "has_more" lo usa el botón "Load More" del frontend.
+
+GET  /api/posts/{slug}
+  - Público. Detalle de un post por slug.
+  - Si no existe O es borrador: 404 (no revela existencia de borradores).
+
+POST /api/posts
+  - Requiere auth. Body: PostCreate.
+  - El autor es SIEMPRE el usuario autenticado (no se puede falsificar).
+  - Genera slug único. response_model=PostOut (201).
+
+PUT  /api/posts/{slug}
+  - Requiere auth. Body: PostUpdate (parcial).
+  - Solo autor o admin (can_manage_post). Si no: 403.
+  - Si cambió el título, regenera el slug.
+
+DELETE /api/posts/{slug}
+  - Requiere auth. Solo autor o admin.
+  - 204 No Content (cuerpo vacío). Borra comentarios en cascada.
+
+Helper interno: _get_owned_post_or_404(db, slug, current_user) -> Post
+  Busca por slug (404 si no existe) y verifica permisos (403 si no).
+
+----------------------------------------
+ 12.4. Comments (/api/posts/{slug}/comments)
+----------------------------------------
+Rutas anidadas bajo un post específico.
+
+GET  /api/posts/{slug}/comments
+  - Público. Lista comentarios del post. response_model=list[CommentOut].
+
+POST /api/posts/{slug}/comments
+  - Requiere auth. Body: CommentCreate.
+  - Verifica que el post exista y esté publicado. response_model=CommentOut (201).
+
+DELETE /api/posts/{slug}/comments/{comment_id}
+  - Requiere auth. Solo autor del comentario o admin (403 si no).
+  - Verifica que el comentario pertenezca al post. 204.
+
+Helper interno: _get_published_post_or_404(db, slug) -> Post
+
+
+================================================================================
+ 13. CAPA WEB (HTML server-rendered)
+================================================================================
+
+Archivo: src/blog_fastapi/web/routes.py
+Templates: Jinja2. Autenticación: cookie HttpOnly "access_token".
+
+Patrón: las rutas estáticas ("/posts/new") se definen ANTES que las dinámicas
+("/posts/{slug}") para que FastAPI no interprete "new" como un slug.
+
+Helpers internos:
+  - _render(request, name, context, status_code) -> Response
+        TemplateResponse asegurando que "request" esté en el contexto.
+  - _safe_next(next_url) -> str
+        Valida el parámetro "next" para evitar open-redirect
+        (solo rutas internas que empiecen con "/" pero no con "//").
+  - _validation_error_detail(exc, default) -> str
+        Extrae un mensaje legible de un error de validación de Pydantic.
+  - _get_post_or_404(db, slug, published_only=True) -> Post
+  - _base_context(request, current_user) -> dict   (para el navbar)
+  - _profile_context(db, user) -> dict              (perfil + todos los posts)
+
+----------------------------------------
+ 13.1. Páginas públicas
+----------------------------------------
+GET  /                          home         -> lista posts + paginación load more
+GET  /posts/new                 new_post     -> formulario crear post (requiere login)
+POST /posts/new                              -> crea post desde form, redirige al detalle
+GET  /posts/{slug}             post_detail  -> detalle + comentarios
+GET  /about                     about        -> página "Acerca de"
+GET  /users/{user_id}           public_profile -> perfil público + posts publicados
+
+----------------------------------------
+ 13.2. Autenticación web
+----------------------------------------
+GET  /login                     login_page   -> formulario (redirige a home si ya logueado)
+POST /login                     login_submit -> valida, crea JWT, setea cookie HttpOnly
+GET  /register                  register_page -> formulario de registro
+POST /register                  register_submit -> crea usuario + sesión automática
+GET  /logout                    logout       -> borra la cookie (redirige a home)
+
+La cookie se setea con:
+  httponly=True (JS no puede leerla -> mitiga XSS)
+  samesite="lax"
+  max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+
+----------------------------------------
+ 13.3. Perfil autenticado
+----------------------------------------
+GET  /profile                   profile_page  -> perfil + posts (publicados y borradores)
+POST /profile                   profile_update -> actualiza nombre y/o contraseña
+                                  (valida con UserUpdate; si falla, recarga con error)
+
+----------------------------------------
+ 13.4. Edición / borrado de posts
+----------------------------------------
+GET  /posts/{slug}/edit         edit_post_page    -> formulario (solo autor/admin)
+POST /posts/{slug}/edit         edit_post_submit  -> guarda cambios, redirige al detalle
+POST /posts/{slug}/delete       post_delete       -> borra post (cascada de comentarios)
+
+----------------------------------------
+ 13.5. Comentarios
+----------------------------------------
+POST /posts/{slug}/comments             add_comment     -> crea comentario (requiere login)
+POST /posts/{slug}/comments/{id}/delete comment_delete  -> borra comentario (autor/admin)
+
+Las acciones usan RedirectResponse con status_code=303 (POST→GET, patrón PRG
+para evitar reenvío del formulario al recargar).
+
+
+================================================================================
+ 14. APP PRINCIPAL (main.py)
+================================================================================
+
+  - lifespan(app): async context manager. Al iniciar: Base.metadata.create_all.
+    Al apagar: (reservado para cerrar conexiones). NOTA: create_all crea tablas
+    nuevas pero NO migra existentes (para producción: Alembic).
+
+  - app = FastAPI(title, description, version, lifespan=lifespan)
+
+  - CORSMiddleware: allow_origins=settings.cors_origins_list,
+    allow_credentials=True, allow_methods=["*"], allow_headers=["*"].
+
+  - StaticFiles montado en "/static" -> src/static (css, js, imágenes).
+
+  - Routers: app.include_router(api_router, prefix="/api") + web_router.
+
+  - GET /health -> {"status": "ok"}  (no aparece en /docs: include_in_schema=False)
+  - GET /favicon.ico -> RedirectResponse a /static/favicon.svg
+
+  - Handlers de excepciones:
+      http_exception_handler_page(request, exc):
+        - Si la ruta empieza con /api/: devuelve el JSON estándar de FastAPI.
+        - Si no: renderiza error.html con vista amigable (status_code, heading, detail).
+      login_required_handler(request, exc):
+        - Convierte LoginRequiredError en RedirectResponse 303 a /login.
+
+  - run(): lanza uvicorn con host/port/reload del .env.
+    Comando "blog-fastapi" (definido en pyproject.toml [project.scripts]).
+
+
+================================================================================
+ 15. TEMPLATES JINJA2 (src/templates/)
+================================================================================
+
+Instancia compartida en src/blog_fastapi/templates.py (Jinja2Templates).
+La ruta se resuelve de forma ABSOLUTA (no depende del CWD) para portabilidad.
+
+10 templates:
+  - layout.html     -> base con navbar, footer, bloques content/scripts, tema
+  - home.html       -> lista de posts + botón "Load More" (carga home.js)
+  - post.html       -> detalle de post + comentarios + formulario
+  - post_form.html  -> formulario de crear/editar post (reutilizado)
+  - login.html      -> formulario de login
+  - register.html   -> formulario de registro
+  - profile.html    -> perfil del usuario + edición + sus posts
+  - public_profile.html -> perfil público de un usuario
+  - about.html      -> página estática "Acerca de"
+  - error.html      -> página de error amigable (404, 500, etc.)
+
+El navbar usa current_user (User | None) para mostrar Login/Register o
+New Post/Profile/Logout. Incluye dropdown de tema (Light/Dark/Auto) con
+Bootstrap 5.3 data-bs-theme.
+
+Templates incluidos con fastapi[standard]: no se necesita instalar Jinja2 aparte.
+
+
+================================================================================
+ 16. JAVASCRIPT (src/static/js/)
+================================================================================
+
+Vanilla JS (sin frameworks ni bundler).
+
+----------------------------------------
+ 16.1. main.js (todas las páginas)
+----------------------------------------
+  - Footer: document.getElementById('year').textContent = new Date().getFullYear()
+  - Toggle de tema: setTheme(theme) aplica data-bs-theme (light/dark/auto)
+    y guarda en localStorage. "auto" detecta prefers-color-scheme.
+  - Se aplica al cargar con localStorage.getItem('theme') || 'auto'.
+
+----------------------------------------
+ 16.2. home.js (solo home)
+----------------------------------------
+Implementa "Load more" consumiendo la propia API:
+  - Lee data-limit y data-has-more del HTML renderizado por el servidor.
+  - loadMorePosts(): fetch(`/api/posts?skip=${currentOffset}&limit=${limit}`)
+    -> inserta el HTML de cada post con insertAdjacentHTML.
+  - escapeHtml(): sanea el contenido del API (previene XSS).
+  - formatDate(): replica format_datetime del backend (meses en inglés).
+  - Si hay error: muestra "Error - Click to Retry" y permite reintentar.
+  - Si no hay más (has_more=false): oculta el botón con d-none.
+
+
+================================================================================
+ 17. SCRIPTS (scripts/seed.py)
+----------------------------------------
+
+Script de datos de ejemplo (idempotente: no duplica si ya hay datos).
+
+  - Añade "src" al sys.path para que "blog_fastapi" sea importable.
+  - Base.metadata.create_all(bind=engine) crea las tablas si no existen.
+  - Crea:
+      * admin@example.com / admin12345  (is_superuser=True)
+      * demo@example.com  / demo12345
+      * 2 posts publicados del usuario demo:
+          - "Welcome to FastAPI Blog"  (con un comentario)
+          - "Why Python for backend development"
+  - Usa db.flush() para obtener ids sin hacer commit aún.
+
+Ejecutar: uv run python scripts/seed.py
+
+
+================================================================================
+ 18. TESTS (tests/)
+================================================================================
+
+Framework: pytest + fastapi.testclient.TestClient.
+
+----------------------------------------
+ 18.1. conftest.py
+----------------------------------------
+  - Apunta la BD a un archivo de prueba (test_blog.db) seteando
+    DATABASE_URL y SECRET_KEY ANTES de importar la app.
+  - Fixture "client" (scope="session"): TestClient(app) que corre el lifespan.
+  - pytest_sessionfinish: borra test_blog.db al terminar la sesión.
+
+----------------------------------------
+ 18.2. test_api.py (12 tests de la API REST)
+----------------------------------------
+  - test_health_page                    -> la home responde 200
+  - test_register_creates_user          -> 201, no expone password
+  - test_register_duplicate_email        -> 400 si email repetido
+  - test_login_returns_token            -> 200 + access_token + token_type=bearer
+  - test_login_wrong_password           -> 401
+  - test_create_post_requires_auth      -> 401 sin token
+  - test_create_and_edit_post_flow      -> crea post + edita título (regenera slug)
+  - test_only_author_can_delete_post    -> intruso 403, dueño 204
+  - test_comments_flow                  -> crear, listar, borrar comentario
+  - test_drafts_not_public              -> borrador da 404 y no aparece en listado
+  - test_pagination_shape               -> respuesta tiene posts/total/skip/limit/has_more
+  - _auth_headers(client, ...)          -> helper: registra + login + devuelve header
+
+----------------------------------------
+ 18.3. test_web.py (10 tests de las páginas web)
+----------------------------------------
+  - test_home_page_renders              -> 200, contiene "FastAPI Blog"
+  - test_login_page_renders             -> 200, contiene name="email"
+  - test_register_page_renders          -> 200, contiene name="full_name"
+  - test_profile_requires_login         -> sin cookie: 303 a /login
+  - test_web_login_sets_cookie          -> 303 + cookie HttpOnly con access_token
+  - test_authed_profile_page            -> con cookie, el perfil muestra el nombre
+  - test_web_create_post_and_view       -> crea post desde form, ve el detalle
+  - test_new_post_page_renders_when_logged_in -> regresión: /posts/new no es capturado por /posts/{slug}
+  - test_profile_update_keeps_my_posts  -> al guardar perfil, los posts siguen visibles
+  - test_public_profile_page            -> perfil público por user_id
+
+Ejecutar: uv run pytest -q     (19 tests en total)
+
+
+================================================================================
+ 19. HERRAMIENTAS DE CALIDAD
+================================================================================
+
+Ruff (linter y formatter):
+  - line-length = 100
+  - exclude = ["src/static", ".venv"]
+  - Reglas activas (lint.select): E (pycodestyle), F (pyflakes),
+    UP (pyupgrade), B (flake8-bugbear)
+  - extend-immutable-calls: Depends, Query, Form (no marcar como error en
+    defaults, que es el patrón correcto en FastAPI)
+  - Ejecutar: uv run ruff check .
+
+pytest:
+  - testpaths = ["tests"]
+
+
+================================================================================
+ 20. COMANDOS ÚTILES
+================================================================================
+
+  uv sync                          # Instala dependencias (crea .venv)
+  cp .env.example .env             # Copia configuración
+  uv run python scripts/seed.py    # Carga datos de ejemplo
+  uv run blog-fastapi              # Levanta el servidor (http://localhost:8000)
+  uv run uvicorn blog_fastapi.main:app --reload   # Alternativa directa
+  uv run pytest -q                 # Ejecuta los 19 tests
+  uv run ruff check .              # Lint
+
+  Generar SECRET_KEY propia:
+    python -c "import secrets; print(secrets.token_hex(32))"
+
+
+================================================================================
+ 21. ENDPOINTS RESUMEN
+================================================================================
+
+API REST (/api):
+  POST   /api/auth/register                  -> crear cuenta
+  POST   /api/auth/login                     -> login (form OAuth2) -> JWT
+  GET    /api/users/me                        -> perfil autenticado
+  PUT    /api/users/me                        -> actualizar perfil
+  GET    /api/posts                            -> listar (paginado)
+  POST   /api/posts                            -> crear (auth)
+  GET    /api/posts/{slug}                     -> detalle
+  PUT    /api/posts/{slug}                     -> editar (autor/admin)
+  DELETE /api/posts/{slug}                     -> borrar (autor/admin)
+  GET    /api/posts/{slug}/comments            -> listar comentarios
+  POST   /api/posts/{slug}/comments            -> comentar (auth)
+  DELETE /api/posts/{slug}/comments/{id}      -> borrar comentario (autor/admin)
+
+WEB (HTML):
+  GET  /                  /login /register /logout /about /profile
+  GET  /posts/new         /posts/{slug} /posts/{slug}/edit
+  POST /posts/new         /posts/{slug}/edit /posts/{slug}/delete
+  GET  /users/{user_id}
+  POST /profile /posts/{slug}/comments /posts/{slug}/comments/{id}/delete
+
+  GET  /health            -> {"status": "ok"}
+  GET  /docs               -> Swagger UI (OpenAPI)
+
+
+================================================================================
+ 22. DECISIONES DE DISEÑO Y BUENAS PRÁCTICAS
+================================================================================
+
+  - Separación por capas: models != schemas != crud != routes. Cada una con
+    una única responsabilidad -> más fácil de testear y evolucionar.
+
+  - Contraseñas: nunca en texto plano (siempre bcrypt). Nunca se exponen (ni
+    el hash) en las respuestas JSON ni en los templates.
+
+  - Auth stateless con JWT: la API usa "Authorization: Bearer" y la web una
+    cookie HttpOnly, reutilizando el MISMO token.
+
+  - Permisos por recurso: editar/borrar requiere ser autor o superusuario
+    (can_manage_post / can_manage_comment). 403 si no, 401 si no autenticado.
+
+  - Paginación en la API (skip/limit con has_more) y "Load more" en la web,
+    sin cargar todo de golpe.
+
+  - SSR (Server-Side Rendering): las páginas se renderizan en el servidor
+    (mejor SEO) y consumen la misma API para paginación y acciones dinámicas.
+
+  - Config por variables de entorno (pydantic-settings), sin secretos en
+    código. .env nunca se sube a git (.gitignore).
+
+  - CORS configurado explícitamente, no abierto a cualquier origen.
+
+  - Validación de entrada con Pydantic (EmailStr, min_length, etc.) tanto en
+    la API como en la web (que reutiliza los mismos schemas).
+
+  - Prevención de open-redirect: _safe_next valida que "next" sea una ruta
+    interna (empieza con "/" pero no con "//").
+
+  - Prevención de XSS en el frontend: escapeHtml() sanea el contenido de la
+    API antes de insertarlo en el DOM.
+
+  - Borradores no revelados: la API y la web responden 404 si un post no
+    existe O es borrador (para no revelar su existencia a terceros).
+
+  - Slug único y regenerable: se genera desde el título y se actualiza si
+    cambia el título (siempre evitando colisiones con sufijo -2, -3, ...).
+
+  - Patrón PRG (Post-Redirect-Get): las acciones web usan RedirectResponse 303
+    para evitar reenvío del formulario al recargar.
+
+  - Forward references: from __future__ import annotations en los modelos
+    para evitar imports circulares entre User/Post/Comment.
+
+  - Lifespan en vez de eventos on_event: create_all al iniciar la app.
+
+  - @lru_cache en get_settings(): patrón singleton para la configuración.
+
+  - Cascade="all, delete-orphan": borrar un usuario/post borra en cascada
+    sus posts/comentarios.
+
+  - Rutas estáticas antes que dinámicas: "/posts/new" se define antes que
+    "/posts/{slug}" para que FastAPI resuelva correctamente.
+
+  - Tests aislados: BD de prueba separada (test_blog.db) que se borra al
+    final de la sesión. No toca la BD de desarrollo.
+
+
+================================================================================
+ 23. ROADMAP (siguientes pasos sugeridos en el README)
+================================================================================
+
+  - [ ] Migraciones con Alembic (en lugar de create_all).
+  - [ ] Subir imagen de perfil / portada de posts (con python-multipart).
+  - [ ] Categorías o etiquetas para los posts.
+  - [ ] PostgreSQL como base para producción.
+  - [ ] like/voto en posts y comentarios.
+  - [ ] Rate limiting y tests de seguridad.
+
+================================================================================
+ FIN DEL DOCUMENTO
+================================================================================

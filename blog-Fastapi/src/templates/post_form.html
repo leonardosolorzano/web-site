@@ -1,0 +1,50 @@
+{% extends "layout.html" %}
+{% block content %}
+    <div class="content-section py-4 px-4 mx-auto" style="max-width: 720px;">
+        <h3 class="mb-3">{{ "Edit post" if editing else "New post" }}</h3>
+        {% if error %}
+            <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+        <form method="post"
+              action="{{ url_for('edit_post', slug=editing.slug) if editing else url_for('new_post') }}">
+            <div class="mb-3">
+                <label for="title" class="form-label">Title</label>
+                <input type="text"
+                       class="form-control"
+                       id="title"
+                       name="title"
+                       value="{{ form_data.title if form_data else (editing.title if editing else '') }}"
+                       required
+                       maxlength="255">
+            </div>
+            <div class="mb-3">
+                <label for="summary" class="form-label">Summary</label>
+                <input type="text"
+                       class="form-control"
+                       id="summary"
+                       name="summary"
+                       value="{{ form_data.summary if form_data else (editing.summary if editing and editing.summary else '') }}"
+                       maxlength="500"
+                       placeholder="Short description shown in listings (optional)">
+            </div>
+            <div class="mb-3">
+                <label for="content" class="form-label">Content</label>
+                <textarea class="form-control" id="content" name="content" rows="10" required>{{ form_data.content if form_data else (editing.content if editing else '') }}</textarea>
+                <div class="form-text">Plain text. Line breaks are preserved.</div>
+            </div>
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input"
+                       type="checkbox"
+                       role="switch"
+                       id="is_published"
+                       name="is_published"
+                       {% if form_data %}{{ 'checked' if form_data.is_published else '' }}{% elif editing %}{{ 'checked' if editing.is_published else '' }}{% endif %}>
+                <label class="form-check-label" for="is_published">Publish immediately (visible to everyone)</label>
+            </div>
+            <button type="submit" class="btn btn-primary">{{ "Save changes" if editing else "Create post" }}</button>
+            {% if editing %}
+                <a class="btn btn-outline-secondary ms-2" href="{{ url_for('post', slug=editing.slug) }}">Cancel</a>
+            {% endif %}
+        </form>
+    </div>
+{% endblock content %}

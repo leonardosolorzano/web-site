@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block content %}
+    <div id="postsContainer"
+         data-limit="{{ limit }}"
+         data-has-more="{{ 'true' if has_more else 'false' }}">
+        {% for post in posts %}
+            <article class="content-section py-3 px-4 mb-4">
+                <div class="d-flex align-items-start gap-4">
+                    <img class="rounded-circle article-img flex-shrink-0"
+                         src="{{ url_for('static', path='images/default.jpg') }}"
+                         alt="profile picture"
+                         width="64"
+                         height="64"
+                         loading="lazy">
+                    <div class="flex-grow-1">
+                        <div class="article-metadata mb-2">
+                            <a class="me-2"
+                               href="{{ url_for('public_profile', user_id=post.author_id) }}">{{ post.author_name }}</a>
+                            <small class="text-body-secondary">{{ post.created_at }}</small>
+                        </div>
+                        <h2>
+                            <a class="article-title"
+                               href="{{ url_for('post', slug=post.slug) }}">{{ post.title }}</a>
+                        </h2>
+                        <p class="article-content">{{ post.summary or post.content }}</p>
+                    </div>
+                </div>
+            </article>
+        {% else %}
+            <div class="content-section py-5 px-4 text-center">
+                <h3>No posts yet</h3>
+                <p class="text-body-secondary">Be the first to publish something.</p>
+            </div>
+        {% endfor %}
+    </div>
+    {% if has_more %}
+        <div class="text-center mb-4">
+            <button type="button" class="btn btn-outline-primary" id="loadMoreBtn">Load More Posts</button>
+        </div>
+    {% endif %}
+{% endblock content %}
+{% block scripts %}
+    <script type="module" src="/static/js/home.js"></script>
+{% endblock scripts %}

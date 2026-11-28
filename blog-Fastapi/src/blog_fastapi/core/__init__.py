@@ -1,0 +1,8 @@
+"""Paquete core: configuración y seguridad de la aplicación."""
+
+from blog_fastapi.core.security import (  # noqa: F401
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)

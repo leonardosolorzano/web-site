@@ -1,0 +1,29 @@
+[project]
+name = "vibi"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Ivan Pacheco", email = "ivanpacheco.solorzano@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "alembic>=1.20.1",
+    "bcrypt>=5.0.0",
+    "email-validator>=2.3.0",
+    "fastapi[standard]>=0.162.5",
+    "greenlet>=3.5.6",
+    "pydantic-settings>=2.16.3",
+    "python-jose[cryptography]>=3.5.0",
+    "python-multipart>=0.0.33",
+    "slowapi>=0.1.10",
+    "sqlalchemy>=2.1.8",
+]
+
+[project.scripts]
+vibi = "vibi:main"
+
+[build-system]
+requires = ["uv_build>=0.13.3,<0.14.0"]
+build-backend = "uv_build"

@@ -1,0 +1,33 @@
+[project]
+name = "blog-backend"
+version = "0.1.0"
+description = "Backend para un blog, hecho con FastAPI + SQLAlchemy + JWT"
+readme = "README.md"
+requires-python = ">=3.11"
+
+# Dependencias que el proyecto necesita para funcionar en producción/desarrollo.
+# "uv add <paquete>" agrega nuevas dependencias y actualiza este archivo automáticamente.
+dependencies = [
+    "fastapi>=0.115.0",        # Framework web principal
+    "uvicorn[standard]>=0.32.0", # Servidor ASGI que ejecuta la app (incluye soporte websockets, reload, etc.)
+    "sqlalchemy>=2.0.35",      # ORM para hablar con la base de datos
+    "pydantic>=2.9.0",         # Validación de datos (FastAPI lo usa internamente)
+    "pydantic-settings>=2.5.0",# Para leer configuración desde variables de entorno / .env
+    "python-jose[cryptography]>=3.3.0", # Crear y verificar tokens JWT
+    "passlib[bcrypt]>=1.7.4",  # Hashear contraseñas de forma segura
+    "bcrypt==4.0.1",           # Versión fijada: passlib 1.7.4 no detecta bien bcrypt>=4.1
+    "python-multipart>=0.0.12",# Necesario para que FastAPI reciba formularios (login OAuth2)
+    "alembic>=1.13.0",         # Migraciones de base de datos (versionar cambios del esquema)
+]
+
+[dependency-groups]
+# Dependencias que solo se usan en desarrollo (no en producción).
+dev = [
+    "pytest>=8.3.0",          # Framework de testing
+    "httpx>=0.27.0",          # Cliente HTTP async, lo usa TestClient de FastAPI
+    "ruff>=0.7.0",             # Linter/formatter rápido para mantener el código limpio
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
